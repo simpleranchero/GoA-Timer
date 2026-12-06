@@ -12,3 +12,9 @@ export function sampleRandomHeroes(pool: Hero[], count: number): Hero[] {
   }
   return shuffled.slice(0, Math.min(count, shuffled.length));
 }
+
+// Draft pool size for a roster of `rosterHeroes` heroes: 15 for 4/6-hero games,
+// twice the hero count plus 2 for larger ones (18 for 8, 22 for 10).
+export function heroPoolSize(rosterHeroes: number): number {
+  return Math.max(15, rosterHeroes * 2 + 2);
+}

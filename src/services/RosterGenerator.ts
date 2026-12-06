@@ -1,6 +1,11 @@
 // src/services/RosterGenerator.ts
-// Pure balancing algorithm for the Draft card's roster-generation buttons.
+// Balancing algorithm for the Draft card's roster-generation buttons.
 // See thoughts/requirements/refined/4-roster.md (REQ-4 R3-R9) for the rules this implements.
+//
+// Every valid roster (gray players on either team, ANY players as one or two
+// heroes) is enumerated, and one is picked uniformly at random (reservoir
+// sampling, so nothing is stored), so repeated clicks with the same Current
+// Players produce different rosters. Works for any even target (4/6/8/10).
 
 export type IndicatorColor = 'gray' | 'blue' | 'red';
 export type IndicatorMode = 'UNO' | 'DUO' | 'ANY';
@@ -19,74 +24,68 @@ export interface GeneratedRoster {
 
 interface Assignment {
   name: string;
-  team: TeamColor | null;
-  mode: IndicatorMode;
+  team: TeamColor;
+  duo: boolean;
 }
 
-const heroesOf = (mode: IndicatorMode): number => (mode === 'DUO' ? 2 : 1);
-
-function totals(assignments: Assignment[]): Record<TeamColor, number> {
-  const t: Record<TeamColor, number> = { blue: 0, red: 0 };
-  for (const a of assignments) {
-    if (a.team) t[a.team] += heroesOf(a.mode);
+function shuffle<T>(array: T[], rng: () => number): T[] {
+  const a = [...array];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
   }
-  return t;
+  return a;
 }
 
-function duoCount(assignments: Assignment[], team: TeamColor): number {
-  return assignments.filter(a => a.team === team && a.mode === 'DUO').length;
-}
-
-// Returns null when no assignment satisfies R4 (equal heroes per team),
-// R6 (color preference), and R8 (one DUO per team) for the given target (R9).
-export function generateRoster(players: RosterPlayer[], targetHeroes: number): GeneratedRoster | null {
+// Returns null when no assignment satisfies R4 (equal heroes per team, R3 target),
+// and R6 (color preference). Any number of players per team may pilot two
+// heroes (in 4/6-hero games the hero count already limits it to one).
+export function generateRoster(
+  players: RosterPlayer[],
+  targetHeroes: number,
+  rng: () => number = Math.random
+): GeneratedRoster | null {
   if (players.length === 0) return null;
   const heroesPerTeam = targetHeroes / 2;
 
-  const assignments: Assignment[] = players.map(p => ({
-    name: p.name,
-    team: p.color === 'gray' ? null : p.color,
-    mode: p.mode
-  }));
+  let chosen: Assignment[] | null = null;
+  let validCount = 0;
+  const current: Assignment[] = [];
 
-  // R8: fixed-color DUO players already breaking the one-DUO-per-team cap
-  // make this Current Players set infeasible regardless of target.
-  if (duoCount(assignments, 'blue') > 1 || duoCount(assignments, 'red') > 1) return null;
-
-  // Caveat 5: gray players are assigned in list order to whichever team
-  // currently has fewer heroes.
-  for (const a of assignments) {
-    if (a.team) continue;
-    const t = totals(assignments);
-    a.team = t.blue <= t.red ? 'blue' : 'red';
-  }
-
-  // R7: balance by converting ANY -> DUO, one at a time in list order, only
-  // on the team currently short a hero, only if that team has no DUO yet (R8).
-  let t = totals(assignments);
-  let progressed = true;
-  while (t.blue !== t.red && progressed) {
-    progressed = false;
-    const short: TeamColor = t.blue < t.red ? 'blue' : 'red';
-    for (const a of assignments) {
-      if (a.team !== short || a.mode !== 'ANY') continue;
-      if (duoCount(assignments, short) >= 1) continue;
-      a.mode = 'DUO';
-      progressed = true;
-      break;
+  const search = (i: number, blueHeroes: number, redHeroes: number) => {
+    if (blueHeroes > heroesPerTeam || redHeroes > heroesPerTeam) return;
+    if (i === players.length) {
+      if (blueHeroes === heroesPerTeam && redHeroes === heroesPerTeam) {
+        validCount++;
+        if (rng() * validCount < 1) chosen = [...current];
+      }
+      return;
     }
-    t = totals(assignments);
-  }
+    const p = players[i];
+    const teams: TeamColor[] = p.color === 'gray' ? ['blue', 'red'] : [p.color]; // R6
+    const duoOptions: boolean[] = p.mode === 'ANY' ? [false, true] : [p.mode === 'DUO']; // R7
+    for (const team of teams) {
+      for (const duo of duoOptions) {
+        const h = duo ? 2 : 1;
+        current.push({ name: p.name, team, duo });
+        if (team === 'blue') search(i + 1, blueHeroes + h, redHeroes);
+        else search(i + 1, blueHeroes, redHeroes + h);
+        current.pop();
+      }
+    }
+  };
+  search(0, 0, 0);
 
-  // R4 + R3: must land exactly on an even split of the requested target.
-  if (t.blue !== t.red || t.blue !== heroesPerTeam) return null;
+  // TS can't see the assignment inside `search`, so re-widen the type here.
+  const picked = chosen as Assignment[] | null;
+  if (!picked) return null;
 
   const blue: string[] = [];
   const red: string[] = [];
-  for (const a of assignments) {
+  for (const a of shuffle(picked, rng)) {
     const list = a.team === 'blue' ? blue : red;
     list.push(a.name);
-    if (a.mode === 'DUO') list.push(a.name); // R10: DUO listed twice
+    if (a.duo) list.push(a.name); // R10: DUO listed twice
   }
   return { blue, red };
 }

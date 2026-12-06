@@ -271,19 +271,16 @@ const DraftPlayerRoster: React.FC<DraftPlayerRosterProps> = ({
 
       {/* Roster generation */}
       <div className="flex flex-col gap-3">
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-          <button
-            onClick={() => handleGenerate(4)}
-            className="px-6 py-3 rounded-lg font-medium text-white bg-purple-600 hover:bg-purple-500"
-          >
-            Generate 4-Player Roster
-          </button>
-          <button
-            onClick={() => handleGenerate(6)}
-            className="px-6 py-3 rounded-lg font-medium text-white bg-purple-600 hover:bg-purple-500"
-          >
-            Generate 6-Player Roster
-          </button>
+        <div className="flex flex-wrap items-center justify-center gap-4">
+          {[4, 6, 8, 10].map(target => (
+            <button
+              key={target}
+              onClick={() => handleGenerate(target)}
+              className="px-6 py-3 rounded-lg font-medium text-white bg-purple-600 hover:bg-purple-500"
+            >
+              Generate {target}-Player Roster
+            </button>
+          ))}
         </div>
 
         {generationError && (
