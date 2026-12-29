@@ -3,7 +3,8 @@ import { Hero, Player, Team, GameLength } from '../types';
 import TimerInput from './TimerInput';
 import DraftPlayerRoster from './DraftPlayerRoster';
 import HeroPoolReveal from './HeroPoolReveal';
-import { ChevronDown, ChevronUp, Copy, Check } from 'lucide-react';
+import HeroLockModal from './HeroLockModal';
+import { ChevronDown, ChevronUp, Copy, Check, Lock } from 'lucide-react';
 import EnhancedTooltip from './common/EnhancedTooltip';
 import TimerPhaseCard from './common/TimerPhaseCard';
 import { useSound } from '../context/SoundContext';
@@ -11,6 +12,7 @@ import dbService from '../services/DatabaseService';
 import SimpleTimerService from '../services/SimpleTimerService';
 import { heroes } from '../data/heroes';
 import { sampleRandomHeroes, heroPoolSize } from '../services/HeroPool';
+import { HeroLocks, countHeroLocks, loadHeroLocks, saveHeroLocks } from '../services/HeroLockService';
 import { GeneratedRoster, RosterPlayer } from '../services/RosterGenerator';
 import type { CoinSide } from './CoinToss';
 import { parseShareFromSearch, buildShareUrl } from '../services/DraftShareService';
@@ -62,7 +64,6 @@ const GameSetup: React.FC<GameSetupProps> = ({
   onMoveTimeChange,
   players,
   canStartDrafting,
-  heroCount,
   // Timer props
   strategyTimerEnabled,
   moveTimerEnabled,
@@ -156,6 +157,20 @@ const GameSetup: React.FC<GameSetupProps> = ({
   const [currentPlayersForShare, setCurrentPlayersForShare] = useState<RosterPlayer[]>(shareResult?.payload?.players ?? []);
   const [shareState, setShareState] = useState<'idle' | 'copied'>('idle');
 
+  // Heroes locked in/out of the generated pool. Applied on the next Draft Heroes
+  // click; an already revealed pool is left as is.
+  const [heroLocks, setHeroLocks] = useState<HeroLocks>(loadHeroLocks);
+  const [showHeroLocks, setShowHeroLocks] = useState(false);
+  const { lockedIn, lockedOut } = countHeroLocks(heroLocks);
+  const poolSize = heroPoolSize(
+    generatedRoster ? generatedRoster.blue.length + generatedRoster.red.length : 0
+  );
+
+  const handleHeroLocksChange = (locks: HeroLocks) => {
+    setHeroLocks(locks);
+    saveHeroLocks(locks);
+  };
+
   // R1: Draft Heroes is enabled once a Blue/Red roster has been generated.
   const canDraft = generatedRoster !== null;
 
@@ -178,8 +193,7 @@ const GameSetup: React.FC<GameSetupProps> = ({
   const handleDraftHeroes = () => {
     if (!generatedRoster) return;
     playSound('buttonClick');
-    const rosterHeroes = generatedRoster.blue.length + generatedRoster.red.length;
-    setRevealedHeroes(sampleRandomHeroes(heroes, heroPoolSize(rosterHeroes)));
+    setRevealedHeroes(sampleRandomHeroes(heroes, poolSize, heroLocks));
   };
 
   const handleShareDraft = async () => {
@@ -372,6 +386,26 @@ const GameSetup: React.FC<GameSetupProps> = ({
       </div>
       {/* Action Buttons */}
 <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+  {/* Lock heroes in/out of the pool */}
+  <button
+    type="button"
+    aria-haspopup="dialog"
+    onClick={() => {
+      playSound('buttonClick');
+      setShowHeroLocks(true);
+    }}
+    className="flex items-center gap-2 px-6 py-3 rounded-lg font-medium text-white bg-gray-700 hover:bg-gray-600"
+  >
+    <Lock size={16} />
+    Lock Heroes
+    {lockedIn > 0 && (
+      <span className="px-2 py-0.5 rounded-full text-xs bg-emerald-700">{lockedIn} in</span>
+    )}
+    {lockedOut > 0 && (
+      <span className="px-2 py-0.5 rounded-full text-xs bg-red-700">{lockedOut} out</span>
+    )}
+  </button>
+
   {/* Draft Heroes Button */}
   <div className="relative">
     <EnhancedTooltip
@@ -418,7 +452,7 @@ const GameSetup: React.FC<GameSetupProps> = ({
   {/* Hero count info */}
   <div className="text-sm text-center w-full mt-4">
     <div className="flex flex-wrap justify-center gap-4">
-      <span className="text-blue-300">Available heroes: {heroCount}</span>
+      <span className="text-blue-300">Available heroes: {heroes.length - lockedOut}</span>
       {totalPlayers > 0 && (
         <span className="text-yellow-300">
           {canStartDrafting 
@@ -434,6 +468,16 @@ const GameSetup: React.FC<GameSetupProps> = ({
       </p>
     </div>
     </div>
+
+    {showHeroLocks && (
+      <HeroLockModal
+        heroes={heroes}
+        locks={heroLocks}
+        poolSize={poolSize}
+        onChange={handleHeroLocksChange}
+        onClose={() => setShowHeroLocks(false)}
+      />
+    )}
     </>
   );
 };
