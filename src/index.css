@@ -276,3 +276,45 @@ h1, h2, h3 {
     text-shadow: 0 0 30px rgba(255, 51, 51, 0.6);
   }
 }
+
+/* Flippable hero portrait (HeroPoolReveal): front = hero, back = GoA logo. */
+.portrait-flip {
+  perspective: 600px;
+}
+
+.portrait-flip-inner {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transition: transform 0.5s;
+  transform-style: preserve-3d;
+}
+
+.portrait-flip.is-flipped .portrait-flip-inner {
+  transform: rotateY(180deg);
+}
+
+.portrait-flip-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  overflow: hidden;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.portrait-flip-back {
+  transform: rotateY(180deg);
+  /* Crop the emblem + banner out of the box art (492x492, logo centred ~251,188).
+     Zoom = background-size; position % = (centre/492 * zoom - 0.5) / (zoom - 1). */
+  background-size: 145%;
+  background-position: 53% 12%;
+  background-color: #fff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .portrait-flip-inner {
+    transition: none;
+  }
+}

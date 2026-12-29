@@ -366,7 +366,7 @@ const GameSetup: React.FC<GameSetupProps> = ({
         </button>
       </div>
 
-      <div className={`transition-all duration-300 ${collapsed ? 'max-h-0 overflow-hidden' : 'max-h-[2000px]'}`}>
+      <div className={`transition-all duration-300 ${collapsed ? 'max-h-0 overflow-hidden' : 'max-h-[6000px]'}`}>
       {shareError && (
         <div className="mb-4 px-4 py-3 rounded-md bg-red-900/40 border border-red-700 text-red-200 text-sm text-center">
           {shareError}
@@ -430,7 +430,12 @@ const GameSetup: React.FC<GameSetupProps> = ({
 
   {revealedHeroes && (
     <div className="mt-6">
-      <HeroPoolReveal heroes={revealedHeroes} />
+      <HeroPoolReveal
+        // New pool -> fresh picks and bans.
+        key={revealedHeroes.map(h => h.id).join(',')}
+        heroes={revealedHeroes}
+        heroesPerTeam={generatedRoster?.blue.length}
+      />
     </div>
   )}
 
