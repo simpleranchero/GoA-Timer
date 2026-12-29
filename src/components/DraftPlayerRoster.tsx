@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef, lazy, Suspense } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { Trash2 } from 'lucide-react';
 import PlayerRosterService, { RosterEntry } from '../services/PlayerRosterService';
 import {
@@ -9,9 +9,8 @@ import {
   generateRoster
 } from '../services/RosterGenerator';
 import { useSound } from '../context/SoundContext';
+import CoinResultBanner from './CoinResultBanner';
 import type { CoinSide } from './CoinToss';
-
-const CoinToss = lazy(() => import('./CoinToss'));
 
 type CurrentPlayerRow = RosterPlayer;
 
@@ -57,7 +56,6 @@ const DraftPlayerRoster: React.FC<DraftPlayerRosterProps> = ({
   const [generatedRoster, setGeneratedRoster] = useState<GeneratedRoster | null>(initialShare?.roster ?? null);
   const [generationError, setGenerationError] = useState<string | null>(null);
   const [coinResult, setCoinResult] = useState<CoinSide | null>(initialShare?.coin ?? null);
-  const [showCoinFlip, setShowCoinFlip] = useState(false);
 
   // REQ-7 Decision 8: the clearing effect below fires on mount too. When
   // hydrating from a share link, its first run must not wipe the roster/coin
@@ -101,7 +99,6 @@ const DraftPlayerRoster: React.FC<DraftPlayerRosterProps> = ({
     setGeneratedRoster(null);
     setGenerationError(null);
     setCoinResult(null);
-    setShowCoinFlip(false);
     onRosterGenerated?.(null);
   }, [currentPlayers]);
 
@@ -164,14 +161,12 @@ const DraftPlayerRoster: React.FC<DraftPlayerRosterProps> = ({
       setGenerationError(null);
       onRosterGenerated?.(result);
       setCoinResult(Math.random() < 0.5 ? 'blue' : 'red');
-      setShowCoinFlip(true);
     } else {
       setGeneratedRoster(null);
       setGenerationError(
         `Could not generate a ${targetHeroes}-hero roster from the current players' color and UNO/DUO/ANY settings.`
       );
       setCoinResult(null);
-      setShowCoinFlip(false);
       onRosterGenerated?.(null);
     }
     playSound('buttonClick');
@@ -185,7 +180,7 @@ const DraftPlayerRoster: React.FC<DraftPlayerRosterProps> = ({
         {roster.length === 0 ? (
           <div className="p-3 text-sm text-gray-400 bg-gray-700 rounded-md">No players yet — add one below.</div>
         ) : (
-          <div className="grid grid-rows-3 grid-flow-col auto-cols-[minmax(160px,1fr)] gap-2 overflow-x-auto bg-gray-700 rounded-md p-2">
+          <div className="grid grid-cols-1 sm:grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-2 bg-gray-700 rounded-md p-2">
             {roster.map(entry => (
               <div
                 key={entry.name}
@@ -240,9 +235,9 @@ const DraftPlayerRoster: React.FC<DraftPlayerRosterProps> = ({
         {currentPlayers.length === 0 ? (
           <div className="text-sm text-gray-400">No players selected yet.</div>
         ) : (
-          <div className="grid grid-rows-3 grid-flow-col auto-cols-[minmax(160px,1fr)] gap-2 overflow-x-auto">
+          <div className="grid grid-cols-1 sm:grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-2">
             {currentPlayers.map(p => (
-              <div key={p.name} className="flex items-center gap-3">
+              <div key={p.name} className="flex items-center gap-2 sm:gap-3 min-w-0">
                 <button
                   aria-label="Cycle color indicator"
                   onClick={() => cycleColor(p.name)}
@@ -259,7 +254,7 @@ const DraftPlayerRoster: React.FC<DraftPlayerRosterProps> = ({
                 </button>
                 <button
                   onClick={() => handleRemoveCurrent(p.name)}
-                  className="text-sm flex-1 text-left hover:underline"
+                  className="text-sm flex-1 min-w-0 break-words text-left hover:underline"
                 >
                   {p.name}
                 </button>
@@ -289,14 +284,7 @@ const DraftPlayerRoster: React.FC<DraftPlayerRosterProps> = ({
 
         {generatedRoster && (
           <div className="flex flex-col gap-3">
-            {coinResult && (
-              <div className="text-center text-sm font-medium">
-                Landed on:{' '}
-                <span className={coinResult === 'blue' ? 'text-blue-400' : 'text-red-400'}>
-                  {coinResult === 'blue' ? 'Blue' : 'Red'}
-                </span>
-              </div>
-            )}
+            {coinResult && <CoinResultBanner result={coinResult} />}
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <h3 className="text-lg font-semibold mb-2 text-blue-400">Blue</h3>
@@ -322,12 +310,6 @@ const DraftPlayerRoster: React.FC<DraftPlayerRosterProps> = ({
           </div>
         )}
       </div>
-
-      {showCoinFlip && coinResult && (
-        <Suspense fallback={null}>
-          <CoinToss result={coinResult} onComplete={() => setShowCoinFlip(false)} />
-        </Suspense>
-      )}
     </div>
   );
 };
